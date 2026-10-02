@@ -1,0 +1,952 @@
+Absolutely. Below is a step-by-step Kubernetes study document designed for DevOps interview preparation, with a brief explanation and a simple example for each topic.
+Kubernetes — Step-by-Step Complete Notes
+
+1. What is Kubernetes?
+Kubernetes (K8s) is a container orchestration platform used to deploy, manage, scale, and maintain containerized applications.
+Example
+
+Instead of manually running:
+docker run nginx
+Kubernetes can automatically:
+Start the container
+Restart it if it fails
+Scale it to multiple instances
+Expose it to users
+Perform rolling updates
+
+2. Kubernetes Architecture
+Kubernetes mainly has two parts:
+                Kubernetes Cluster
+                       |
+        +--------------+--------------+
+        |                             |
+   Control Plane                  Worker Nodes
+        |                             |
+        |                    +--------+--------+
+        |                    |                 |
+    API Server              Pod               Pod
+    Scheduler              |                 |
+    Controller             Container         Container
+    etcd
+Control Plane
+Responsible for managing the Kubernetes cluster.
+Main components:
+API Server
+etcd
+Scheduler
+Controller Manager
+Worker Node
+Runs the actual applications.
+Main components:
+Kubelet
+Container Runtime
+Kube-proxy
+Pods
+3. Kubernetes Cluster
+A cluster is a collection of control-plane and worker nodes.
+Example:
+Cluster
+│
+├── Control Plane
+│
+├── Worker Node 1
+│   ├── Pod
+│   └── Pod
+│
+└── Worker Node 2
+    ├── Pod
+    └── Pod
+4. Node
+A Node is a machine where Kubernetes runs workloads.
+It can be:
+Physical server
+Virtual machine
+Cloud VM
+Example:
+kubectl get nodes
+Output:
+NAME       STATUS   ROLES
+worker01   Ready    <none>
+worker02   Ready    <none>
+Ready means the node is available to run workloads.
+5. Pod
+A Pod is the smallest deployable unit in Kubernetes.
+Usually:
+Pod
+└── Container
+    └── nginx
+Example YAML:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-pod
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+Create:
+kubectl apply -f pod.yaml
+Check:
+kubectl get pods
+6. Container
+A container runs the application inside a Pod.
+Example:
+containers:
+  - name: nginx
+    image: nginx:latest
+Here:
+name → container name
+image → Docker/container image
+7. Namespace
+A Namespace provides logical separation inside a Kubernetes cluster.
+Example:
+Cluster
+│
+├── dev
+│   └── application
+│
+├── test
+│   └── application
+│
+└── production
+    └── application
+Create:
+kubectl create namespace dev
+Check:
+kubectl get namespaces
+Use:
+kubectl get pods -n dev
+8. Deployment
+A Deployment manages Pods.
+It provides:
+Replica management
+Rolling updates
+Rollbacks
+Self-healing
+Example:
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25
+          ports:
+            - containerPort: 80
+Apply:
+kubectl apply -f deployment.yaml
+Check:
+kubectl get deployments
+kubectl get pods
+You should get:
+nginx-deployment-xxx
+nginx-deployment-yyy
+nginx-deployment-zzz
+9. ReplicaSet
+A ReplicaSet ensures that the required number of Pods are running.
+Example:
+replicas: 3
+Means Kubernetes tries to maintain:
+ReplicaSet
+   |
+   +-- Pod 1
+   +-- Pod 2
+   +-- Pod 3
+If one Pod crashes:
+Pod 1 ❌
+Pod 2 ✅
+Pod 3 ✅
+ReplicaSet creates:
+Pod 4 ✅
+10. Service
+Pods are temporary. Their IP addresses can change.
+A Service provides a stable network endpoint for Pods.
+Common types:
+ClusterIP
+NodePort
+LoadBalancer
+ExternalName
+10.1 ClusterIP
+Default Service type.
+Used for internal communication.
+Example:
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  type: ClusterIP
+  selector:
+    app: nginx
+  ports:
+    - port: 80
+      targetPort: 80
+Access internally:
+nginx-service:80
+11. NodePort
+Exposes an application through a port on the Kubernetes node.
+Example:
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+Access:
+http://NodeIP:30080
+12. LoadBalancer
+Used commonly with cloud providers such as AWS, Azure, and GCP.
+Example:
+spec:
+  type: LoadBalancer
+Cloud provider creates an external load balancer.
+Architecture:
+Internet
+   |
+Load Balancer
+   |
+Service
+   |
+Pods
+13. Labels
+Labels are key-value pairs used to identify Kubernetes resources.
+Example:
+labels:
+  app: nginx
+  environment: production
+You can find Pods:
+kubectl get pods -l app=nginx
+14. Selectors
+Selectors identify resources using labels.
+Example:
+selector:
+  app: nginx
+This means:
+Select Pods having app=nginx.
+Service example:
+Service
+   |
+   | selector: app=nginx
+   |
+   +---- Pod app=nginx
+   +---- Pod app=nginx
+15. ConfigMap
+ConfigMap stores non-sensitive configuration.
+Example:
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  APP_ENV: production
+  APP_PORT: "8080"
+Pod can consume it as an environment variable.
+env:
+  - name: APP_ENV
+    valueFrom:
+      configMapKeyRef:
+        name: app-config
+        key: APP_ENV
+16. Secret
+Secret stores sensitive information such as:
+Passwords
+API keys
+Tokens
+Certificates
+Example:
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-secret
+type: Opaque
+stringData:
+  username: admin
+  password: mypassword
+Use:
+env:
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: db-secret
+        key: password
+Interview point: Kubernetes Secrets are not automatically equivalent to encrypted secrets at rest; encryption-at-rest depends on cluster configuration.
+17. Volume
+Containers are generally ephemeral.
+A Kubernetes Volume provides storage that can outlive a container restart, depending on the volume type.
+Example:
+volumes:
+  - name: app-storage
+    emptyDir: {}
+Mount:
+volumeMounts:
+  - name: app-storage
+    mountPath: /data
+18. PersistentVolume
+A PersistentVolume (PV) represents storage available to the cluster.
+Example:
+Pod
+ |
+PVC
+ |
+PV
+ |
+Storage
+19. PersistentVolumeClaim
+A PVC is a request for storage.
+Example:
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+Pod uses:
+volumes:
+  - name: storage
+    persistentVolumeClaim:
+      claimName: app-pvc
+20. Ingress
+Ingress manages external HTTP/HTTPS access to services.
+Architecture:
+Internet
+   |
+Ingress
+   |
+   +---- Service A
+   |
+   +---- Service B
+Example:
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app-ingress
+spec:
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nginx-service
+                port:
+                  number: 80
+Important: An Ingress resource normally requires an Ingress controller to actually implement the routing.
+21. Ingress Controller
+Ingress is the configuration/routing object.
+Ingress Controller is the component that implements it.
+Examples:
+NGINX Ingress Controller
+Traefik
+HAProxy
+Cloud-provider controllers
+Interview answer:
+Ingress defines HTTP/HTTPS routing rules, while the Ingress Controller processes those rules and routes traffic to Services.
+22. DaemonSet
+A DaemonSet ensures that a Pod runs on each eligible node.
+Example:
+Node 1 → Logging Pod
+Node 2 → Logging Pod
+Node 3 → Logging Pod
+Common use cases:
+Log collection
+Monitoring agents
+Node-level security agents
+Example:
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-agent
+spec:
+  selector:
+    matchLabels:
+      app: log-agent
+  template:
+    metadata:
+      labels:
+        app: log-agent
+    spec:
+      containers:
+        - name: agent
+          image: fluentd
+23. StatefulSet
+Used for applications that need stable identity and persistent storage.
+Common examples:
+MySQL
+PostgreSQL
+MongoDB
+Kafka
+Example:
+database-0
+database-1
+database-2
+Unlike ordinary Deployment Pods, StatefulSet Pods have stable identities.
+24. Job
+A Job runs a task until it successfully completes.
+Example:
+Job
+ |
+ +-- Pod
+     |
+     +-- Database migration
+Example:
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migration
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migration
+          image: migration-image
+25. CronJob
+CronJob runs Jobs according to a schedule.
+Example:
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: backup-image
+This runs approximately every day at 2:00 AM.
+26. HPA — Horizontal Pod Autoscaler
+HPA automatically increases or decreases the number of Pods based on metrics.
+Example:
+CPU increases
+     ↓
+HPA detects high CPU
+     ↓
+3 Pods → 5 Pods
+Example:
+kubectl autoscale deployment nginx-deployment \
+  --cpu-percent=70 \
+  --min=2 \
+  --max=10
+27. Requests and Limits
+Used to control CPU and memory consumption.
+Example:
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+Request
+Minimum resource amount requested for scheduling.
+Limit
+Maximum resource amount the container can use.
+28. Liveness Probe
+Checks whether the application is alive.
+If the liveness probe repeatedly fails, Kubernetes can restart the container.
+Example:
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 10
+  periodSeconds: 10
+29. Readiness Probe
+Checks whether the application is ready to receive traffic.
+Example:
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8080
+If readiness fails:
+Pod is running
+       ↓
+Not ready
+       ↓
+Service stops sending traffic
+30. Startup Probe
+Used when an application takes a long time to start.
+Example:
+startupProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  failureThreshold: 30
+  periodSeconds: 10
+This prevents Kubernetes from treating a slow-starting application as failed too early.
+31. Rolling Update
+Used to update an application without stopping all Pods at once.
+Example:
+Version 1
+Pod 1 → v1
+Pod 2 → v1
+Pod 3 → v1
+
+        ↓ Update
+
+Pod 1 → v2
+Pod 2 → v1
+Pod 3 → v1
+
+        ↓
+
+Pod 1 → v2
+Pod 2 → v2
+Pod 3 → v1
+
+        ↓
+
+Pod 1 → v2
+Pod 2 → v2
+Pod 3 → v2
+32. Rollback
+If a new version has an issue, you can roll back.
+Check history:
+kubectl rollout history deployment nginx-deployment
+Rollback:
+kubectl rollout undo deployment nginx-deployment
+Check:
+kubectl rollout status deployment nginx-deployment
+33. Kubernetes Networking
+Pods receive IP addresses.
+Example:
+Pod A: 10.244.1.10
+Pod B: 10.244.1.11
+Pods can communicate with each other through the cluster network.
+A Service provides a stable endpoint for a group of Pods.
+34. DNS in Kubernetes
+Kubernetes provides internal DNS.
+For example:
+nginx-service.default.svc.cluster.local
+Applications can usually access a Service using:
+nginx-service
+when they are in the same namespace.
+35. Kubelet
+Kubelet runs on every worker node.
+Its responsibilities include:
+Communicating with the API server
+Starting/stopping containers through the container runtime
+Monitoring Pods
+Reporting node/Pod status
+36. Kube-proxy
+Kube-proxy helps implement Service networking on nodes.
+It handles network rules that help direct traffic toward the appropriate backend Pods.
+37. Container Runtime
+Kubernetes needs a container runtime to run containers.
+Modern Kubernetes commonly uses runtimes such as:
+containerd
+CRI-O
+The runtime is responsible for actually running the containers.
+38. API Server
+The API Server is the main entry point to Kubernetes.
+For example:
+kubectl get pods
+Flow:
+kubectl
+   ↓
+API Server
+   ↓
+Kubernetes components
+39. etcd
+etcd is the Kubernetes distributed key-value store.
+It stores cluster state/configuration information.
+Example information includes:
+Pods
+Deployments
+Services
+Secrets
+ConfigMaps
+Cluster configuration
+Interview answer:
+etcd is the consistent distributed key-value store used by Kubernetes to store the cluster's persistent control-plane state.
+40. Scheduler
+Scheduler decides which worker node should run a newly created Pod.
+Example:
+New Pod
+   ↓
+Scheduler
+   ↓
+Worker Node 2
+   ↓
+Pod runs
+It considers things such as resource requests, constraints, affinity, and taints/tolerations.
+41. Controller Manager
+Controllers continuously compare:
+Desired State
+       vs
+Current State
+Example:
+Desired = 3 Pods
+Current = 2 Pods
+       ↓
+Controller
+       ↓
+Creates 1 Pod
+       ↓
+Current = 3 Pods
+42. Desired State
+You tell Kubernetes what you want.
+Example:
+replicas: 3
+This means:
+I want three replicas.
+Kubernetes continuously tries to maintain that state.
+43. kubectl
+kubectl is the command-line tool used to interact with Kubernetes.
+Important commands:
+kubectl get pods
+kubectl get nodes
+kubectl get deployments
+kubectl get services
+kubectl describe pod <pod-name>
+kubectl logs <pod-name>
+kubectl exec -it <pod-name> -- /bin/bash
+kubectl apply -f file.yaml
+kubectl delete -f file.yaml
+44. kubectl describe
+Used to investigate a Kubernetes resource.
+Example:
+kubectl describe pod nginx-pod
+Useful for troubleshooting:
+Events
+Scheduling issues
+Mount problems
+Image pull errors
+Probe failures
+45. kubectl logs
+View container logs.
+kubectl logs nginx-pod
+For a specific container:
+kubectl logs nginx-pod -c nginx
+46. kubectl exec
+Enter a running container.
+kubectl exec -it nginx-pod -- /bin/bash
+If Bash isn't available:
+kubectl exec -it nginx-pod -- /bin/sh
+47. Taints and Tolerations
+Used to control which Pods can run on which nodes.
+Example:
+Node
+  |
+Taint: dedicated=gpu
+Only Pods with the appropriate toleration can be scheduled there.
+Useful for dedicated nodes such as:
+GPU nodes
+Database nodes
+Production nodes
+48. Node Affinity
+Controls where Pods should preferably or must run based on node labels.
+Example:
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: disktype
+              operator: In
+              values:
+                - ssd
+Meaning:
+Schedule this Pod only on nodes labeled disktype=ssd.
+49. Pod Affinity / Anti-Affinity
+Affinity
+Try to place Pods together.
+Anti-affinity
+Try to keep Pods apart.
+Example:
+Node 1 → Application Pod
+Node 2 → Application Pod
+This can improve availability by spreading replicas across nodes.
+50. ServiceAccount
+A ServiceAccount provides an identity for a Pod/process inside Kubernetes.
+Example:
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app-sa
+Pod:
+spec:
+  serviceAccountName: app-sa
+It is commonly used when applications need to authenticate to Kubernetes APIs.
+51. RBAC
+RBAC = Role-Based Access Control
+Controls:
+Who can perform what actions on which resources?
+Main objects:
+Role
+ClusterRole
+RoleBinding
+ClusterRoleBinding
+Example:
+Developer
+   ↓
+Role
+   ↓
+Can get/list Pods
+52. Role
+A Role defines permissions inside a namespace.
+Example:
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+This allows reading Pods.
+53. ClusterRole
+ClusterRole can define permissions at cluster scope or be used with namespace-scoped resources.
+Example:
+ClusterRole
+    |
+    +-- nodes
+    +-- pods
+    +-- deployments
+54. RoleBinding
+Connects a Role to a user, group, or ServiceAccount.
+Example:
+User
+ ↓
+RoleBinding
+ ↓
+Role
+ ↓
+Permissions
+55. NetworkPolicy
+Controls network traffic between Pods and/or external endpoints, subject to the cluster's network plugin support.
+Example:
+Frontend Pod
+     ↓
+Backend Pod
+
+Database Pod
+     ↑
+Only Backend allowed
+Useful for implementing network-level security.
+56. Multi-Container Pod
+A Pod can contain multiple containers.
+Example:
+Pod
+├── Application Container
+└── Sidecar Container
+Example use:
+Application
+    +
+Logging Agent
+Containers in the same Pod share the Pod's network namespace and can share volumes.
+57. Init Container
+An Init Container runs before the main application containers.
+Example:
+Init Container
+      ↓
+Check database
+      ↓
+Main Container starts
+Example:
+initContainers:
+  - name: init-db-check
+    image: busybox
+    command: ["sh", "-c", "echo Database check"]
+58. ConfigMap vs Secret
+ConfigMap
+Secret
+Non-sensitive configuration
+Sensitive information
+Application settings
+Passwords
+Environment values
+Tokens
+URLs
+Certificates/keys
+Example:
+ConfigMap → APP_ENV=prod
+
+Secret → DB_PASSWORD=******
+59. Deployment vs StatefulSet
+Deployment
+StatefulSet
+Stateless applications
+Stateful applications
+Pods are interchangeable
+Pods have stable identity
+Web application
+Database
+API service
+Kafka
+Frontend
+Stateful workloads
+60. Deployment vs DaemonSet
+Deployment
+DaemonSet
+Runs desired number of Pods
+Runs a Pod on each eligible node
+Web applications
+Node agents
+APIs
+Log collectors
+Frontend
+Monitoring agents
+61. Service vs Ingress
+Internet
+   |
+ Ingress
+   |
+ Service
+   |
+ Pods
+Service
+Provides stable access to Pods.
+Ingress
+Provides HTTP/HTTPS routing to Services.
+62. Kubernetes Troubleshooting Flow
+This is very important for DevOps interviews.
+Suppose the application is not accessible.
+Step 1 — Check Pods
+kubectl get pods
+Step 2 — Check Pod details
+kubectl describe pod <pod-name>
+Step 3 — Check logs
+kubectl logs <pod-name>
+Step 4 — Check Service
+kubectl get svc
+Step 5 — Check Endpoints
+kubectl get endpoints
+Step 6 — Check Deployment
+kubectl get deployment
+Step 7 — Check events
+kubectl get events --sort-by=.lastTimestamp
+Step 8 — Check node
+kubectl get nodes
+63. Common Pod Problems
+ImagePullBackOff
+Usually means Kubernetes cannot successfully pull the container image.
+Check:
+kubectl describe pod <pod-name>
+Possible causes:
+Wrong image name
+Wrong tag
+Private registry authentication
+Registry unavailable
+CrashLoopBackOff
+Container starts and repeatedly crashes.
+Check:
+kubectl logs <pod-name>
+and:
+kubectl describe pod <pod-name>
+Possible causes:
+Application error
+Wrong configuration
+Missing environment variable
+Dependency unavailable
+Pending
+Pod hasn't been scheduled successfully.
+Check:
+kubectl describe pod <pod-name>
+Possible causes:
+Insufficient CPU/memory
+Node selector mismatch
+Taints/tolerations
+PVC issue
+64. Complete Application Example
+A typical Kubernetes application may look like:
+                 Internet
+                    |
+                 Ingress
+                    |
+              Load Balancer
+                    |
+                 Service
+                    |
+          +---------+---------+
+          |         |         |
+        Pod 1     Pod 2     Pod 3
+          |         |         |
+       App       App       App
+          |
+       ConfigMap
+          |
+        Secret
+          |
+        PVC
+Deployment manages:
+Pod 1
+Pod 2
+Pod 3
+HPA can scale:
+3 Pods → 5 Pods → 10 Pods
+65. Kubernetes Interview Flow
+For your DevOps interview, I recommend learning Kubernetes in this order:
+1. What is Kubernetes?
+        ↓
+2. Kubernetes Architecture
+        ↓
+3. Cluster
+        ↓
+4. Node
+        ↓
+5. Pod
+        ↓
+6. Deployment
+        ↓
+7. ReplicaSet
+        ↓
+8. Service
+        ↓
+9. ConfigMap
+        ↓
+10. Secret
+        ↓
+11. Volume
+        ↓
+12. PV / PVC
+        ↓
+13. Ingress
+        ↓
+14. DaemonSet
+        ↓
+15. StatefulSet
+        ↓
+16. Job / CronJob
+        ↓
+17. HPA
+        ↓
+18. Probes
+        ↓
+19. Requests / Limits
+        ↓
+20. RBAC
+        ↓
+21. NetworkPolicy
+        ↓
+22. Taints / Tolerations
+        ↓
+23. Affinity / Anti-affinity
+        ↓
+24. Troubleshooting
+        ↓
+25. Kubernetes + Jenkins/GitLab CI/CD
+        ↓
+26. Kubernetes + Terraform
+        ↓
+27. Kubernetes on AWS/Azure
+Most important topics for a DevOps interview
+Focus especially on:
+Pod → Deployment → ReplicaSet → Service → Ingress → ConfigMap → Secret → PV/PVC → HPA → Probes → RBAC → DaemonSet → StatefulSet → Troubleshooting → CI/CD deployment.
+If you want to practice hands-on, a good next step is to build one complete 3-tier Kubernetes application (Frontend + Backend + Database) and deploy it step-by-step using YAML files.
